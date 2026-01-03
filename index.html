@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>二者択一クイズ</title>
+  <style>
+    :root{
+      --bg:#0f1115; --card:#171a21; --text:#e8e8ea; --muted:#a6a6ad;
+      --accent:#7aa2f7; --danger:#ff6b6b; --ok:#6ee7b7; --line:#2a2f3a;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:var(--bg); color:var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      display:flex; justify-content:center; min-height:100vh;
+    }
+    .wrap{width:min(940px,100%); padding:16px 12px 92px;}
+    .topbar{
+      display:flex; gap:10px; align-items:center; justify-content:space-between;
+      margin-bottom:12px;
+    }
+    .brand{font-weight:700; letter-spacing:.02em}
+    .namebox{display:flex; gap:8px; align-items:center; color:var(--muted); font-size:14px}
+    .btn{
+      border:1px solid var(--line); background:transparent; color:var(--text);
+      padding:10px 12px; border-radius:12px; cursor:pointer;
+      min-height:44px;
+    }
+    .btn.primary{background:var(--accent); border-color:transparent; color:#0b1020; font-weight:700}
+    .btn.ghost{background:transparent}
+    .btn:disabled{opacity:.55; cursor:not-allowed}
+    .card{
+      background:var(--card); border:1px solid var(--line); border-radius:16px;
+      padding:14px; box-shadow:0 14px 26px rgba(0,0,0,.25);
+    }
+    h2{margin:0 0 10px; font-size:18px}
+    p{margin:0 0 10px; color:var(--muted); line-height:1.55}
+    .grid{display:grid; gap:12px}
+    .row{display:flex; gap:10px; flex-wrap:wrap}
+    .field{display:grid; gap:6px}
+    label{font-size:13px; color:var(--muted)}
+    input, textarea, select{
+      width:100%; padding:12px; border-radius:12px;
+      border:1px solid var(--line); background:#0f131c; color:var(--text);
+      outline:none; min-height:44px;
+    }
+    textarea{min-height:92px; resize:vertical}
+    .tabs{
+      position:fixed; left:0; right:0; bottom:0;
+      background:rgba(15,17,21,.92); backdrop-filter: blur(10px);
+      border-top:1px solid var(--line);
+      display:flex; justify-content:center;
+      padding:10px 10px;
+    }
+    .tabs .inner{width:min(940px,100%); display:grid; grid-template-columns:repeat(3,1fr); gap:10px;}
+    .tab{min-height:46px; border-radius:14px}
+    .hide{display:none}
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:7px 10px; border:1px solid var(--line); border-radius:999px;
+      color:var(--muted); font-size:13px;
+    }
+    .qtext{font-size:17px; line-height:1.6; color:var(--text); white-space:pre-wrap}
+    .choiceRow{display:grid; gap:10px; margin-top:12px}
+    .choice{
+      text-align:left; padding:14px 12px; border-radius:14px;
+      border:1px solid var(--line); background:#0f131c; color:var(--text);
+      cursor:pointer; min-height:52px;
+      display:flex; justify-content:space-between; align-items:center;
+      font-weight:650;
+    }
+    .choice small{color:var(--muted); font-weight:600}
+    .choice.ok{border-color:rgba(110,231,183,.55); background:rgba(110,231,183,.08)}
+    .choice.ng{border-color:rgba(255,107,107,.55); background:rgba(255,107,107,.06)}
+    .status{margin-top:10px; color:var(--muted); min-height:22px}
+    .hr{height:1px; background:var(--line); margin:10px 0}
+    table{width:100%; border-collapse:collapse}
+    th,td{padding:10px 8px; border-bottom:1px solid var(--line); font-size:14px}
+    th{color:var(--muted); font-weight:650; text-align:left}
+    .right{text-align:right}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+    .warn{color:var(--danger)}
+    .okc{color:var(--ok)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">二者択一クイズ</div>
+      <div class="namebox">
+        <span class="pill">表示名: <span id="nameLabel" class="mono"></span></span>
+        <button class="btn ghost" id="changeNameBtn">変更</button>
+      </div>
+    </div>
+
+    <div id="sysCard" class="card">
+      <div class="row" style="align-items:center; justify-content:space-between">
+        <div>
+          <div class="pill">接続: <span id="connLabel" class="mono">準備中</span></div>
+        </div>
+        <button class="btn" id="reloadRankBtn">ランキング更新</button>
+      </div>
+      <div class="status" id="sysMsg"></div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <!-- HOME -->
+    <section id="viewHome" class="grid">
+      <div class="card">
+        <h2>遊び方</h2>
+        <p>問題を投稿して、みんなで8問クイズ。スコアは累計でランキングに反映される。</p>
+        <div class="row">
+          <button class="btn primary" id="goPlay">遊ぶ</button>
+          <button class="btn" id="goCreate">問題を作る</button>
+          <button class="btn" id="goRank">ランキング</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>今日の注意</h2>
+        <p>選択肢A/Bはひらがな1〜7文字（ーOK）。問題文は漢字などOK。</p>
+      </div>
+    </section>
+
+    <!-- CREATE -->
+    <section id="viewCreate" class="grid hide">
+      <div class="card">
+        <h2>問題を作る</h2>
+
+        <div class="field">
+          <label>問題文（漢字などOK）</label>
+          <textarea id="qText" maxlength="300" placeholder="例: 日本の首都はどっち"></textarea>
+          <div class="row" style="justify-content:space-between; color:var(--muted); font-size:12px">
+            <span>最大300文字</span><span id="qCount">0/300</span>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="grid" style="grid-template-columns:1fr; gap:12px">
+          <div class="field">
+            <label>選択肢A（ひらがな1〜7文字、ーOK）</label>
+            <input id="optA" maxlength="7" placeholder="例: とうきょう" />
+          </div>
+          <div class="field">
+            <label>選択肢B（ひらがな1〜7文字、ーOK）</label>
+            <input id="optB" maxlength="7" placeholder="例: おおさか" />
+          </div>
+
+          <div class="field">
+            <label>正解</label>
+            <div class="row">
+              <label class="pill"><input type="radio" name="correct" value="A" checked /> A</label>
+              <label class="pill"><input type="radio" name="correct" value="B" /> B</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>解説（任意）</label>
+            <textarea id="explain" maxlength="200" placeholder="正解の理由など（任意）"></textarea>
+          </div>
+        </div>
+
+        <div class="row">
+          <button class="btn primary" id="submitQ">登録</button>
+          <button class="btn" id="backHome1">戻る</button>
+        </div>
+
+        <div class="status" id="createMsg"></div>
+      </div>
+    </section>
+
+    <!-- PLAY -->
+    <section id="viewPlay" class="grid hide">
+      <div class="card">
+        <div class="row" style="align-items:center; justify-content:space-between">
+          <div class="pill">進行: <span id="progressLabel" class="mono">-</span></div>
+          <div class="pill">正解: <span id="scoreLabel" class="mono">0</span></div>
+        </div>
+
+        <div style="height:10px"></div>
+
+        <div id="playArea">
+          <div class="qtext" id="playQ">読み込み中</div>
+
+          <div class="choiceRow">
+            <button class="choice" id="btnA"><span>A: <span id="txtA"></span></span> <small>選ぶ</small></button>
+            <button class="choice" id="btnB"><span>B: <span id="txtB"></span></span> <small>選ぶ</small></button>
+          </div>
+
+          <div class="status" id="playMsg"></div>
+
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="nextBtn" disabled>次へ</button>
+            <button class="btn" id="quitBtn">やめる</button>
+          </div>
+        </div>
+
+        <div id="resultArea" class="hide">
+          <h2>結果</h2>
+          <p class="mono" id="resultText"></p>
+          <div class="status" id="submitMsg"></div>
+          <div class="row">
+            <button class="btn primary" id="playAgain">もう一回</button>
+            <button class="btn" id="goRank2">ランキングを見る</button>
+            <button class="btn" id="backHome2">戻る</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RANK -->
+    <section id="viewRank" class="grid hide">
+      <div class="card">
+        <h2>ランキング（累計正解数 Top20）</h2>
+        <p>8問終了ごとに自動送信される。</p>
+
+        <div class="hr"></div>
+
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>名前</th>
+                <th class="right">累計正解</th>
+                <th class="right">プレイ</th>
+              </tr>
+            </thead>
+            <tbody id="rankBody"></tbody>
+          </table>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="backHome3">戻る</button>
+        </div>
+
+        <div class="status" id="rankMsg"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="tabs">
+    <div class="inner">
+      <button class="btn tab" id="tabHome">ホーム</button>
+      <button class="btn tab" id="tabPlay">遊ぶ</button>
+      <button class="btn tab" id="tabCreate">作る</button>
+    </div>
+  </div>
+
+  <script type="module">
+    // Firebase v9 (modular)
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, signInAnonymously, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, serverTimestamp,
+      getDocs, query, orderBy, limit,
+      doc, setDoc, getDoc, increment, updateDoc
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ここを差し替え
+    const firebaseConfig = {
+  apiKey: "AIzaSyA6JYlgEIxl9EdiCBQ_JESuEKFg7_5WDTE",
+  authDomain: "quiz-6960a.firebaseapp.com",
+  projectId: "quiz-6960a",
+  storageBucket: "quiz-6960a.firebasestorage.app",
+  messagingSenderId: "721968012678",
+  appId: "1:721968012678:web:f45cb560f2c58f26856007",
+  measurementId: "G-TW8P7EYJXL"
+};
+
+    // UI refs
+    const $ = (id) => document.getElementById(id);
+
+    const views = {
+      home: $("viewHome"),
+      create: $("viewCreate"),
+      play: $("viewPlay"),
+      rank: $("viewRank"),
+    };
+
+    const connLabel = $("connLabel");
+    const sysMsg = $("sysMsg");
+
+    const nameLabel = $("nameLabel");
+    const changeNameBtn = $("changeNameBtn");
+
+    const qText = $("qText");
+    const qCount = $("qCount");
+    const optA = $("optA");
+    const optB = $("optB");
+    const explain = $("explain");
+    const createMsg = $("createMsg");
+
+    const progressLabel = $("progressLabel");
+    const scoreLabel = $("scoreLabel");
+    const playQ = $("playQ");
+    const txtA = $("txtA");
+    const txtB = $("txtB");
+    const btnA = $("btnA");
+    const btnB = $("btnB");
+    const playMsg = $("playMsg");
+    const nextBtn = $("nextBtn");
+    const quitBtn = $("quitBtn");
+
+    const playArea = $("playArea");
+    const resultArea = $("resultArea");
+    const resultText = $("resultText");
+    const submitMsg = $("submitMsg");
+
+    const rankBody = $("rankBody");
+    const rankMsg = $("rankMsg");
+
+    // nav buttons
+    $("goPlay").onclick = () => startPlay();
+    $("goCreate").onclick = () => show("create");
+    $("goRank").onclick = () => { show("rank"); loadRanking(); };
+
+    $("backHome1").onclick = () => show("home");
+    $("backHome2").onclick = () => show("home");
+    $("backHome3").onclick = () => show("home");
+
+    $("tabHome").onclick = () => show("home");
+    $("tabPlay").onclick = () => startPlay();
+    $("tabCreate").onclick = () => show("create");
+
+    $("goRank2").onclick = () => { show("rank"); loadRanking(); };
+    $("reloadRankBtn").onclick = () => loadRanking();
+
+    $("playAgain").onclick = () => startPlay();
+    quitBtn.onclick = () => show("home");
+
+    // name
+    const NAME_KEY = "abquiz_name_v1";
+    function getName(){
+      const n = (localStorage.getItem(NAME_KEY) || "").trim();
+      return n || "ななし";
+    }
+    function setName(n){
+      const v = (n || "").trim().slice(0, 16);
+      localStorage.setItem(NAME_KEY, v || "ななし");
+      nameLabel.textContent = getName();
+    }
+    function promptName(){
+      const cur = getName();
+      const n = prompt("ランキング表示名（16文字まで）", cur);
+      if (n === null) return;
+      setName(n);
+    }
+    changeNameBtn.onclick = () => promptName();
+    nameLabel.textContent = getName();
+
+    // view switch
+    function show(key){
+      Object.values(views).forEach(v => v.classList.add("hide"));
+      views[key].classList.remove("hide");
+      // 小メッセージを軽く消す
+      createMsg.textContent = "";
+      playMsg.textContent = "";
+      rankMsg.textContent = "";
+    }
+
+    // text count
+    qText.addEventListener("input", () => {
+      qCount.textContent = `${qText.value.length}/300`;
+    });
+
+    // validation for options (hiragana 1-7, allow 'ー')
+    const HIRA_RE = /^[ぁ-ゖー]{1,7}$/;
+
+    function normalizeOpt(s){
+      return (s || "").trim();
+    }
+
+    function validateCreate(){
+      const text = qText.value.trim();
+      const a = normalizeOpt(optA.value);
+      const b = normalizeOpt(optB.value);
+
+      if (!text) return "問題文を入力してね";
+      if (text.length > 300) return "問題文が長すぎる";
+
+      if (!HIRA_RE.test(a)) return "選択肢Aはひらがな1〜7文字（ーOK）で入力してね";
+      if (!HIRA_RE.test(b)) return "選択肢Bはひらがな1〜7文字（ーOK）で入力してね";
+      if (a === b) return "選択肢AとBが同じだよ。別の言葉にしてね";
+
+      return null;
+    }
+
+    // Firebase init
+    let app, auth, db, uid = null;
+
+    try{
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+
+      connLabel.textContent = "接続中";
+      sysMsg.textContent = "";
+
+      signInAnonymously(auth).catch((e)=>{
+        console.error(e);
+        connLabel.textContent = "失敗";
+        sysMsg.textContent = `認証に失敗: ${e.code}`;
+        sysMsg.classList.add("warn");
+      });
+
+      onAuthStateChanged(auth, (user)=>{
+        if (!user) return;
+        uid = user.uid;
+        connLabel.textContent = "OK";
+        sysMsg.textContent = "";
+      });
+    }catch(e){
+      console.error(e);
+      connLabel.textContent = "失敗";
+      sysMsg.textContent = "Firebase設定を確認してね";
+      sysMsg.classList.add("warn");
+    }
+
+    // Submit question
+    $("submitQ").onclick = async () => {
+      createMsg.textContent = "";
+      if (!db || !uid) {
+        createMsg.textContent = "接続準備中。少し待ってから試してね";
+        return;
+      }
+
+      const err = validateCreate();
+      if (err) {
+        createMsg.textContent = err;
+        createMsg.classList.add("warn");
+        return;
+      }
+      createMsg.classList.remove("warn");
+
+      const text = qText.value.trim();
+      const a = normalizeOpt(optA.value);
+      const b = normalizeOpt(optB.value);
+      const exp = (explain.value || "").trim();
+
+      const correct = document.querySelector('input[name="correct"]:checked')?.value || "A";
+      const correctIndex = correct === "A" ? 0 : 1;
+
+      try{
+        await addDoc(collection(db, "questions"), {
+          text,
+          options: [
+            { optionId: "A", text: a },
+            { optionId: "B", text: b },
+          ],
+          correctIndex,
+          explanation: exp || "",
+          createdByUid: uid,
+          createdAt: serverTimestamp(),
+        });
+
+        createMsg.textContent = "登録した";
+        qText.value = "";
+        optA.value = "";
+        optB.value = "";
+        explain.value = "";
+        qCount.textContent = "0/300";
+      }catch(e){
+        console.error(e);
+        createMsg.textContent = `登録に失敗: ${e.code ?? "no-code"}`;
+        createMsg.classList.add("warn");
+      }
+    };
+
+    // Gameplay
+    const PLAY_COUNT = 8;
+    let pool = [];
+    let playSet = [];
+    let idx = 0;
+    let correctCount = 0;
+    let startTime = 0;
+
+    function resetChoiceUI(){
+      btnA.disabled = false;
+      btnB.disabled = false;
+      btnA.classList.remove("ok","ng");
+      btnB.classList.remove("ok","ng");
+      nextBtn.disabled = true;
+      playMsg.textContent = "";
+    }
+
+    async function loadPool(){
+      // 最新200件まで取得して、その中からランダム抽選
+      const qs = await getDocs(query(collection(db, "questions"), orderBy("createdAt", "desc"), limit(200)));
+      const items = [];
+      qs.forEach(d => items.push({ id: d.id, ...d.data() }));
+      return items;
+    }
+
+    function pickRandomUnique(arr, n){
+      const copy = arr.slice();
+      // Fisher-Yates shuffle
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, n);
+    }
+
+    function renderQuestion(){
+      const q = playSet[idx];
+      progressLabel.textContent = `${idx+1}/${PLAY_COUNT}`;
+      scoreLabel.textContent = `${correctCount}`;
+      playQ.textContent = q.text;
+      txtA.textContent = q.options?.[0]?.text ?? "";
+      txtB.textContent = q.options?.[1]?.text ?? "";
+      resetChoiceUI();
+
+      // 解説は正誤後に出す
+    }
+
+    function lockAndMark(choiceIndex){
+      const q = playSet[idx];
+      const isCorrect = choiceIndex === q.correctIndex;
+
+      btnA.disabled = true;
+      btnB.disabled = true;
+
+      // 見た目
+      const correctBtn = q.correctIndex === 0 ? btnA : btnB;
+      const chosenBtn = choiceIndex === 0 ? btnA : btnB;
+
+      correctBtn.classList.add("ok");
+      if (!isCorrect) chosenBtn.classList.add("ng");
+
+      if (isCorrect) {
+        correctCount += 1;
+        scoreLabel.textContent = `${correctCount}`;
+        playMsg.innerHTML = `<span class="okc">正解</span>`;
+      } else {
+        playMsg.innerHTML = `<span class="warn">不正解</span>`;
+      }
+
+      if (q.explanation) {
+        playMsg.innerHTML += `　<span class="mono">${escapeHtml(q.explanation)}</span>`;
+      }
+
+      nextBtn.disabled = false;
+    }
+
+    function escapeHtml(s){
+      return (s || "")
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    btnA.onclick = () => lockAndMark(0);
+    btnB.onclick = () => lockAndMark(1);
+
+    nextBtn.onclick = async () => {
+      idx += 1;
+      if (idx >= PLAY_COUNT) {
+        await finishPlay();
+        return;
+      }
+      renderQuestion();
+    };
+
+    async function startPlay(){
+      show("play");
+      playArea.classList.remove("hide");
+      resultArea.classList.add("hide");
+      submitMsg.textContent = "";
+      resultText.textContent = "";
+
+      if (!db || !uid) {
+        playQ.textContent = "接続準備中。少し待ってから試してね";
+        btnA.disabled = true;
+        btnB.disabled = true;
+        return;
+      }
+
+      btnA.disabled = true;
+      btnB.disabled = true;
+      playQ.textContent = "問題を読み込み中";
+
+      try{
+        pool = await loadPool();
+        if (pool.length < PLAY_COUNT) {
+          playQ.textContent = `問題が足りない（いま ${pool.length} 件）。先に投稿してね`;
+          return;
+        }
+        playSet = pickRandomUnique(pool, PLAY_COUNT);
+        idx = 0;
+        correctCount = 0;
+        startTime = Date.now();
+        renderQuestion();
+      }catch(e){
+        console.error(e);
+        playQ.textContent = "読み込みに失敗";
+      }
+    }
+
+    async function finishPlay(){
+      // auto-submit cumulative score
+      playArea.classList.add("hide");
+      resultArea.classList.remove("hide");
+
+      const ms = Date.now() - startTime;
+      const sec = Math.round(ms / 1000);
+      const rate = Math.round((correctCount / PLAY_COUNT) * 100);
+
+      resultText.textContent = `${PLAY_COUNT}問中 ${correctCount} 正解（${rate}%） / ${sec}秒`;
+
+      if (!db || !uid) {
+        submitMsg.textContent = "送信できなかった（未接続）";
+        submitMsg.classList.add("warn");
+        return;
+      }
+
+      submitMsg.classList.remove("warn");
+      submitMsg.textContent = "送信中";
+
+      try{
+        const ref = doc(db, "scores", uid);
+        const snap = await getDoc(ref);
+
+        if (!snap.exists()) {
+          await setDoc(ref, {
+            uid,
+            name: getName(),
+            totalCorrect: correctCount,
+            totalPlays: 1,
+            totalQuestions: PLAY_COUNT,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(ref, {
+            name: getName(),
+            totalCorrect: increment(correctCount),
+            totalPlays: increment(1),
+            totalQuestions: increment(PLAY_COUNT),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        submitMsg.textContent = "自動送信した";
+      }catch(e){
+        console.error(e);
+        submitMsg.textContent = `送信に失敗: ${e.code ?? "no-code"}`;
+        submitMsg.classList.add("warn");
+      }
+    }
+
+    // Ranking
+    async function loadRanking(){
+      if (!db) return;
+      rankMsg.textContent = "読み込み中";
+      rankBody.innerHTML = "";
+
+      try{
+        const qs = await getDocs(query(collection(db, "scores"), orderBy("totalCorrect", "desc"), limit(20)));
+        const rows = [];
+        let i = 1;
+        qs.forEach(d => {
+          const s = d.data();
+          rows.push(`
+            <tr>
+              <td class="mono">${i++}</td>
+              <td>${escapeHtml(s.name || "ななし")}</td>
+              <td class="right mono">${Number(s.totalCorrect || 0)}</td>
+              <td class="right mono">${Number(s.totalPlays || 0)}</td>
+            </tr>
+          `);
+        });
+        rankBody.innerHTML = rows.join("") || `<tr><td colspan="4">まだデータがない</td></tr>`;
+        rankMsg.textContent = "";
+      }catch(e){
+        console.error(e);
+        rankMsg.textContent = `読み込みに失敗: ${e.code ?? "no-code"}`;
+        rankMsg.classList.add("warn");
+      }
+    }
+
+    // First-time name
+    if (!localStorage.getItem(NAME_KEY)) {
+      setName("ななし");
+      // 初回は軽く聞く（キャンセルでもOK）
+      setTimeout(() => {
+        const n = prompt("ランキング表示名（16文字まで）", "ななし");
+        if (n !== null) setName(n);
+      }, 200);
+    } else {
+      setName(getName());
+    }
+
+    // initial view
+    show("home");
+  </script>
+</body>
+</html>
